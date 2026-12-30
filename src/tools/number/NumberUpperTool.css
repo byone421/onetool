@@ -1,0 +1,18 @@
+.number-upper-page > .ant-card + .ant-card {
+  margin-top: 16px;
+}
+
+.number-upper-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 48px;
+}
+
+.number-upper-result {
+  min-height: 120px;
+  font-size: 24px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  user-select: text;
+}

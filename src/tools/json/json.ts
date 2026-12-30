@@ -1,5 +1,88 @@
 import type { Result } from '../../utils/result';
 
+export type JsonValue =
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+
+export const parseJson = (input: string): Result<JsonValue> => {
+  if (!input.trim()) return { ok: false, error: '请输入 JSON' };
+  try {
+    return { ok: true, value: JSON.parse(input) as JsonValue };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'JSON 格式无效' };
+  }
+};
+
+export const sortJsonKeys = (value: JsonValue, direction: 'asc' | 'desc'): JsonValue => {
+  if (Array.isArray(value)) return value.map((item) => sortJsonKeys(item, direction));
+  if (value === null || typeof value !== 'object') return value;
+
+  const keys = Object.keys(value).sort();
+  if (direction === 'desc') keys.reverse();
+  return Object.fromEntries(keys.map((key) => [key, sortJsonKeys(value[key], direction)]));
+};
+
+export const unescapeJson = (input: string): Result<string> => {
+  const parsed = parseJson(input);
+  if (!parsed.ok) return parsed;
+  if (typeof parsed.value !== 'string') {
+    return { ok: false, error: '请先输入带双引号的 JSON 转义字符串，或使用“转义”生成' };
+  }
+  return { ok: true, value: parsed.value };
+};
+
+export const jsonToXml = (value: JsonValue): Result<string> => {
+  try {
+    const document = window.document.implementation.createDocument(null, 'root');
+    const assertXmlText = (text: string): void => {
+      if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/u.test(text)) {
+        throw new Error('JSON 中含有 XML 不支持的字符');
+      }
+    };
+    const appendValue = (element: Element, current: JsonValue): void => {
+      if (current === null) return;
+      if (typeof current !== 'object') {
+        const text = String(current);
+        assertXmlText(text);
+        element.appendChild(document.createTextNode(text));
+        return;
+      }
+
+      const entries: Array<[string, JsonValue]> = Array.isArray(current)
+        ? current.map((item) => ['item', item])
+        : Object.entries(current);
+
+      for (const [key, child] of entries) {
+        assertXmlText(key);
+        let childElement: Element;
+        try {
+          childElement = document.createElementNS(null, key);
+        } catch {
+          childElement = document.createElement('item');
+          childElement.setAttribute('key', key);
+        }
+        appendValue(childElement, child);
+        element.appendChild(childElement);
+      }
+    };
+
+    const serializer = new XMLSerializer();
+    const formatElement = (element: Element, depth: number): string => {
+      const indent = '  '.repeat(depth);
+      // Leaf text can contain significant whitespace from a JSON string.
+      if (!element.children.length) return indent + serializer.serializeToString(element);
+      const opening = serializer.serializeToString(element.cloneNode(false)).replace(/\/>$/, '>');
+      const children = Array.from(element.children).map((child) => formatElement(child, depth + 1));
+      return `${indent}${opening}\n${children.join('\n')}\n${indent}</${element.nodeName}>`;
+    };
+
+    appendValue(document.documentElement, value);
+    const output = `<?xml version="1.0" encoding="UTF-8"?>\n${formatElement(document.documentElement, 0)}`;
+    return { ok: true, value: output };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'XML 转换失败' };
+  }
+};
+
 export type JsonDiffLine = {
   type: 'same' | 'change' | 'add' | 'remove';
   leftLineNumber?: number;

@@ -1,0 +1,295 @@
+.xml-editor {
+  --xml-line-height: 26px;
+  --xml-code-font: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  display: flex;
+  height: calc(100dvh - 56px);
+  min-height: 520px;
+  flex-direction: column;
+}
+
+.xml-editor .tool-header,
+.xml-editor .structured-editor-toolbar {
+  flex-shrink: 0;
+}
+
+.xml-editor .structured-editor-workspace {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.xml-editor-pane .structured-editor-pane-heading {
+  min-height: 42px;
+  padding: 6px 12px;
+  flex-shrink: 0;
+}
+
+.xml-editor-filename {
+  font-family: var(--xml-code-font);
+}
+
+.xml-editor-pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xml-editor-pane-actions .ant-btn {
+  color: #667085;
+}
+
+.xml-code-pane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.xml-code-gutter,
+.xml-code-highlight,
+.xml-code-input {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--xml-code-font);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--xml-line-height);
+  letter-spacing: normal;
+  tab-size: 2;
+}
+
+.xml-code-gutter {
+  flex: 0 0 44px;
+  padding: 12px 9px 12px 4px;
+  overflow: hidden;
+  color: #98a2b3;
+  text-align: right;
+  user-select: none;
+  background: #f8fafc;
+  border-right: 1px solid #edf1f7;
+}
+
+.xml-code-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.xml-code-highlight,
+.xml-code-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.xml-code-highlight {
+  overflow: hidden;
+  pointer-events: none;
+  color: #344054;
+  scrollbar-gutter: stable;
+}
+
+.xml-code-input {
+  resize: none;
+  outline: none;
+  overflow: auto;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: #172033;
+  background: transparent;
+  scrollbar-gutter: stable;
+}
+
+.xml-code-input::selection {
+  background: rgb(22 119 255 / 20%);
+}
+
+.xml-code-surface:focus-within {
+  box-shadow: inset 0 0 0 1px #91caff;
+}
+
+.xml-syntax-key {
+  color: #2454b8;
+}
+
+.xml-syntax-attribute {
+  color: #9b3db3;
+}
+
+.xml-syntax-string {
+  color: #16803c;
+}
+
+.xml-syntax-comment {
+  color: #98a2b3;
+}
+
+.xml-syntax-literal {
+  color: #bc5821;
+}
+
+.xml-editor-tree {
+  min-height: 0;
+  max-height: none;
+  padding: 12px 0;
+  font-family: var(--xml-code-font);
+  font-size: 13px;
+  line-height: var(--xml-line-height);
+  color: #344054;
+  background: #fcfdfe;
+  counter-reset: xml-preview-line;
+}
+
+.xml-preview-line {
+  display: flex;
+  min-width: max-content;
+  min-height: var(--xml-line-height);
+  counter-increment: xml-preview-line;
+}
+
+.xml-preview-line::before {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: 0 0 42px;
+  width: 42px;
+  padding-right: 8px;
+  color: #98a2b3;
+  text-align: right;
+  font-size: 11px;
+  user-select: none;
+  background: #fcfdfe;
+  content: counter(xml-preview-line);
+}
+
+.xml-preview-line:hover,
+.xml-preview-line:focus-within {
+  background: #f0f5fc;
+}
+
+.xml-preview-content {
+  display: flex;
+  align-items: center;
+  padding-right: 16px;
+  white-space: pre;
+}
+
+.xml-preview-toggle.ant-btn,
+.xml-preview-toggle-placeholder {
+  display: inline-flex;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 24px;
+}
+
+.xml-preview-toggle.ant-btn {
+  padding: 0;
+  color: #667085;
+  font-size: 10px;
+}
+
+.xml-preview-punctuation {
+  color: #667085;
+}
+
+.xml-preview-edit.ant-input {
+  width: auto;
+  min-width: 3ch;
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  line-height: 20px;
+}
+
+.xml-preview-edit.ant-input:hover,
+.xml-preview-edit.ant-input:focus {
+  border-color: #d0d5dd;
+  background: #ffffff;
+}
+
+.xml-preview-name.ant-input {
+  width: auto;
+  color: #2454b8;
+}
+
+.xml-preview-value.ant-input {
+  width: 22ch;
+  color: #16803c;
+}
+
+.xml-preview-attribute-mark,
+.xml-preview-kind {
+  color: #9b3db3;
+}
+
+.xml-preview-kind {
+  margin-right: 8px;
+}
+
+.xml-preview-summary {
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.xml-preview-readonly {
+  display: inline-block;
+  max-width: 420px;
+  overflow: hidden;
+  color: #667085;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.xml-preview-actions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+}
+
+.xml-preview-actions .ant-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 11px;
+  opacity: 0.35;
+}
+
+.xml-preview-actions .xml-preview-add {
+  color: #16803c;
+}
+
+.xml-preview-line:hover .xml-preview-actions .ant-btn,
+.xml-preview-line:focus-within .xml-preview-actions .ant-btn {
+  opacity: 1;
+}
+
+@media (max-width: 860px) {
+  .xml-editor {
+    height: auto;
+    min-height: calc(100dvh - 36px);
+  }
+
+  .xml-editor .structured-editor-workspace {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .xml-editor .structured-editor-pane {
+    height: 400px;
+  }
+}

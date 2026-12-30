@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Input, Select, Space } from 'antd';
 import { ToolHeader } from '../../components/ToolHeader';
 import { commonDateFormats, dateToTimestamp, timestampToDate } from './timestamp';
@@ -44,6 +45,11 @@ export const TimestampConverterTool = () => {
     }
   };
 
+  const handleRefreshTimestamp = (): void => {
+    setTimestamp(Date.now().toString());
+    setError('');
+  };
+
   return (
     <section className="tool-page">
       <ToolHeader
@@ -54,11 +60,19 @@ export const TimestampConverterTool = () => {
       <div className="timestamp-grid">
         <Card title="时间戳转日期">
           <Space direction="vertical" style={{ width: '100%' }}>
-            <Input
-              value={timestamp}
-              onChange={(event) => setTimestamp(event.target.value)}
-              placeholder="秒或毫秒时间戳"
-            />
+            <Space.Compact block>
+              <Input
+                value={timestamp}
+                onChange={(event) => setTimestamp(event.target.value)}
+                placeholder="秒或毫秒时间戳"
+              />
+              <Button
+                icon={<ReloadOutlined />}
+                aria-label="刷新当前时间戳"
+                title="获取当前时间戳"
+                onClick={handleRefreshTimestamp}
+              />
+            </Space.Compact>
             <Select
              style={{ width: '100%' }}
               value={selectedFormat}

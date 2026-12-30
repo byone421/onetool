@@ -1,0 +1,288 @@
+.json-editor {
+  --json-key: #2454b8;
+  --json-string: #16803c;
+  --json-number: #bc5821;
+  --json-literal: #9b3db3;
+  --json-muted: #98a2b3;
+  --json-line-height: 26px;
+  --json-code-font: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  display: flex;
+  height: calc(100dvh - 56px);
+  min-height: 520px;
+  flex-direction: column;
+}
+
+.json-editor .tool-header,
+.json-editor .structured-editor-toolbar {
+  flex-shrink: 0;
+}
+
+.json-editor .structured-editor-workspace {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.json-editor .structured-editor-pane-heading {
+  min-height: 42px;
+  padding: 6px 12px;
+  flex-shrink: 0;
+}
+
+.json-editor-filename {
+  font-family: var(--json-code-font);
+}
+
+.json-editor-pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.json-editor-pane-actions .ant-btn {
+  color: #667085;
+}
+
+.json-code-pane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.json-code-gutter,
+.json-code-highlight,
+.json-code-input {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--json-code-font);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--json-line-height);
+  letter-spacing: normal;
+  tab-size: 2;
+}
+
+.json-code-gutter {
+  flex: 0 0 44px;
+  padding: 12px 9px 12px 4px;
+  overflow: hidden;
+  color: var(--json-muted);
+  text-align: right;
+  user-select: none;
+  background: #f8fafc;
+  border-right: 1px solid #edf1f7;
+}
+
+.json-code-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.json-code-highlight,
+.json-code-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.json-code-highlight {
+  overflow: hidden;
+  pointer-events: none;
+  color: #344054;
+  scrollbar-gutter: stable;
+}
+
+.json-code-input {
+  resize: none;
+  outline: none;
+  overflow: auto;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: #172033;
+  background: transparent;
+  scrollbar-gutter: stable;
+}
+
+.json-code-input::selection {
+  background: rgb(22 119 255 / 20%);
+}
+
+.json-code-surface:focus-within {
+  box-shadow: inset 0 0 0 1px #91caff;
+}
+
+.json-editor-feedback {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+
+.json-preview-tree {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 0;
+  overflow: auto;
+  font-family: var(--json-code-font);
+  font-size: 13px;
+  line-height: var(--json-line-height);
+  color: #344054;
+  background: #fcfdfe;
+  counter-reset: json-preview-line;
+}
+
+.json-preview-line {
+  display: flex;
+  min-width: max-content;
+  min-height: var(--json-line-height);
+  counter-increment: json-preview-line;
+}
+
+.json-preview-line::before {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: 0 0 42px;
+  width: 42px;
+  padding-right: 8px;
+  color: var(--json-muted);
+  text-align: right;
+  font-size: 11px;
+  user-select: none;
+  background: #fcfdfe;
+  content: counter(json-preview-line);
+}
+
+.json-preview-line:hover,
+.json-preview-line:focus-within {
+  background: #f0f5fc;
+}
+
+.json-preview-content {
+  display: flex;
+  align-items: center;
+  padding-right: 16px;
+  white-space: pre;
+}
+
+.json-preview-toggle.ant-btn,
+.json-preview-toggle-placeholder {
+  display: inline-flex;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 24px;
+}
+
+.json-preview-toggle.ant-btn {
+  padding: 0;
+  color: #667085;
+  font-size: 10px;
+}
+
+.json-preview-token,
+.json-preview-summary {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  white-space: pre;
+  cursor: text;
+}
+
+.json-preview-token:hover {
+  background: #e6edf7;
+}
+
+.json-preview-token:focus-visible,
+.json-preview-summary:focus-visible {
+  outline: 1px solid #1677ff;
+  outline-offset: 2px;
+}
+
+.json-preview-summary {
+  padding: 0 8px;
+  color: #667085;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.json-editor .json-syntax-key {
+  color: var(--json-key);
+}
+.json-editor .json-syntax-string {
+  color: var(--json-string);
+}
+.json-editor .json-syntax-number {
+  color: var(--json-number);
+}
+.json-editor .json-syntax-literal {
+  color: var(--json-literal);
+}
+
+.json-preview-bracket,
+.json-preview-comma,
+.json-preview-colon {
+  color: #667085;
+}
+
+.json-preview-actions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+}
+
+.json-preview-actions .ant-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 11px;
+  opacity: 0.35;
+}
+
+.json-preview-actions .json-preview-add {
+  color: #16803c;
+}
+
+.json-preview-line:hover .json-preview-actions .ant-btn,
+.json-preview-line:focus-within .json-preview-actions .ant-btn {
+  opacity: 1;
+}
+
+.json-preview-edit.ant-input {
+  min-width: 12ch;
+  font: inherit;
+  line-height: 22px;
+}
+
+.json-preview-error {
+  padding-left: 12px;
+  color: #b42318;
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  .json-editor {
+    height: auto;
+    min-height: calc(100dvh - 36px);
+  }
+
+  .json-editor .structured-editor-workspace {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .json-editor .structured-editor-pane {
+    height: 400px;
+  }
+}

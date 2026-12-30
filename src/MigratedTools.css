@@ -42,7 +42,15 @@ pre {
   background: #ffffff !important;
 }
 
+.app-sider > .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
 .app-brand {
+  flex-shrink: 0;
   height: 56px;
   display: flex;
   align-items: center;
@@ -64,8 +72,21 @@ pre {
 .app-sidebar-scroll {
   flex: 1;
   min-height: 0;
-  height: calc(100vh - 56px);
+  height: auto;
   overflow-y: auto;
+}
+
+.app-version {
+  flex-shrink: 0;
+  padding: 12px 8px;
+  overflow: hidden;
+  border-top: 1px solid #e6eaf2;
+  color: #667085;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page-search-bar {
@@ -515,6 +536,39 @@ pre {
   line-height: 1.5;
 }
 
+.base64-file-input {
+  display: none;
+}
+
+.base64-file-name {
+  margin: 12px 0 0;
+  color: #344054;
+  overflow-wrap: anywhere;
+}
+
+.base64-file-output {
+  min-height: 300px !important;
+  margin-top: 16px;
+}
+
+.base64-file-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.base64-file-settings label {
+  display: grid;
+  gap: 6px;
+}
+
+.base64-file-settings span {
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .timestamp-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -942,6 +996,10 @@ pre {
   .pomodoro-workspace,
   .structured-editor-workspace,
   .youtube-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .base64-file-settings {
     grid-template-columns: 1fr;
   }
 

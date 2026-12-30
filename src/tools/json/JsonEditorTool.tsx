@@ -1,19 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
-  CaretDownOutlined,
-  CaretRightOutlined,
+  ArrowsAltOutlined,
   ClearOutlined,
   CodeOutlined,
+  CompressOutlined,
   CopyOutlined,
-  DeleteOutlined,
-  PlusOutlined
+  FileTextOutlined,
+  ShrinkOutlined,
+  SortAscendingOutlined,
+  SortDescendingOutlined,
+  UndoOutlined
 } from '@ant-design/icons';
-import { Alert, Button, Empty, Input, InputNumber, Select, Tag, Tooltip, message } from 'antd';
+import { Alert, Button, Empty, Tag, Tooltip, message } from 'antd';
 import { ToolHeader } from '../../components/ToolHeader';
-
-type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
-type JsonPath = Array<string | number>;
-type JsonType = 'string' | 'number' | 'boolean' | 'null' | 'object' | 'array';
+import { JsonTreePreview } from './JsonTreePreview';
+import type { JsonPath } from './JsonTreePreview';
+import type { JsonValue } from './json';
+import { jsonToXml, parseJson, sortJsonKeys, unescapeJson } from './json';
+import './JsonEditorTool.css';
 
 const initialValue = {
   name: 'OneTool',
@@ -22,255 +26,104 @@ const initialValue = {
   config: { indent: 2 }
 };
 
-const typeOptions: Array<{ label: string; value: JsonType }> = [
-  { label: '字符串', value: 'string' },
-  { label: '数字', value: 'number' },
-  { label: '布尔值', value: 'boolean' },
-  { label: '空值', value: 'null' },
-  { label: '对象', value: 'object' },
-  { label: '数组', value: 'array' }
-];
-
-const isObject = (value: JsonValue): value is { [key: string]: JsonValue } =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const getType = (value: JsonValue): JsonType => {
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return 'array';
-  return typeof value as JsonType;
-};
-
-const getDefaultValue = (type: JsonType): JsonValue => {
-  const values: Record<JsonType, JsonValue> = {
-    string: '',
-    number: 0,
-    boolean: false,
-    null: null,
-    object: {},
-    array: []
-  };
-  return values[type];
-};
-
 const getAtPath = (root: JsonValue, path: JsonPath): JsonValue => {
   let current = root;
   for (const part of path) {
-    current = Array.isArray(current)
-      ? current[part as number]
-      : (current as { [key: string]: JsonValue })[part as string];
+    current = (current as Record<string | number, JsonValue>)[part];
   }
   return current;
 };
 
 const replaceAtPath = (root: JsonValue, path: JsonPath, value: JsonValue): JsonValue => {
   if (path.length === 0) return value;
-
   const copy = structuredClone(root);
   const parent = getAtPath(copy, path.slice(0, -1));
-  const key = path[path.length - 1];
-  if (Array.isArray(parent)) {
-    parent[key as number] = value;
-  } else {
-    (parent as { [key: string]: JsonValue })[key as string] = value;
-  }
+  Object.defineProperty(parent, path[path.length - 1], {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true
+  });
   return copy;
 };
 
-const removeAtPath = (root: JsonValue, path: JsonPath): JsonValue => {
-  const copy = structuredClone(root);
-  const parent = getAtPath(copy, path.slice(0, -1));
-  const key = path[path.length - 1];
-  if (Array.isArray(parent)) {
-    parent.splice(key as number, 1);
-  } else {
-    delete (parent as { [key: string]: JsonValue })[key as string];
-  }
-  return copy;
-};
-
-const nextObjectKey = (value: { [key: string]: JsonValue }): string => {
-  let key = 'newKey';
-  let suffix = 1;
-  while (Object.hasOwn(value, key)) {
-    key = `newKey${suffix}`;
-    suffix += 1;
-  }
-  return key;
-};
-
-interface TreeNodeProps {
-  name: string | number;
-  value: JsonValue;
-  path: JsonPath;
-  depth: number;
-  parentType?: 'object' | 'array';
-  onChange: (path: JsonPath, value: JsonValue) => void;
-  onDelete: (path: JsonPath) => void;
-  onRename: (path: JsonPath, key: string) => boolean;
+interface CodePaneProps {
+  value: string;
+  language?: 'json' | 'xml';
+  onChange?: (value: string) => void;
 }
 
-const JsonTreeNode = ({
-  name,
-  value,
-  path,
-  depth,
-  parentType,
-  onChange,
-  onDelete,
-  onRename
-}: TreeNodeProps) => {
-  const [expanded, setExpanded] = useState(true);
-  const [keyDraft, setKeyDraft] = useState(String(name));
-  const type = getType(value);
-  const isContainer = type === 'object' || type === 'array';
-  const children: Array<[string | number, JsonValue]> = Array.isArray(value)
-    ? value.map((child, index) => [index, child])
-    : isObject(value)
-      ? Object.entries(value)
-      : [];
-
-  useEffect(() => setKeyDraft(String(name)), [name]);
-
-  const commitKey = (): void => {
-    const key = keyDraft.trim();
-    if (!key || !onRename(path, key)) {
-      setKeyDraft(String(name));
+const JsonCodePane = ({ value, language = 'json', onChange }: CodePaneProps) => {
+  const gutterRef = useRef<HTMLPreElement>(null);
+  const highlightRef = useRef<HTMLPreElement>(null);
+  const highlighted = useMemo(() => {
+    const pattern =
+      language === 'xml'
+        ? /<!--[\s\S]*?-->|<[^>]*>/g
+        : /"(?:\\.|[^"\\])*"\s*:|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+    const tokens = [];
+    let offset = 0;
+    for (const match of value.matchAll(pattern)) {
+      tokens.push(value.slice(offset, match.index));
+      const token = match[0];
+      let type = 'number';
+      if (language === 'xml' || token.endsWith(':')) type = 'key';
+      else if (token.startsWith('"')) type = 'string';
+      else if (token === 'true' || token === 'false' || token === 'null') type = 'literal';
+      tokens.push(
+        <span key={match.index} className={`json-syntax-${type}`}>
+          {token}
+        </span>
+      );
+      offset = match.index + token.length;
     }
-  };
-
-  const addChild = (): void => {
-    if (Array.isArray(value)) {
-      onChange(path, [...value, null]);
-    } else if (isObject(value)) {
-      onChange(path, { ...value, [nextObjectKey(value)]: null });
-    }
-    setExpanded(true);
-  };
+    tokens.push(value.slice(offset), '\n');
+    return tokens;
+  }, [value, language]);
 
   return (
-    <div className="json-tree-node" role="treeitem" aria-expanded={isContainer ? expanded : undefined}>
-      <div className="json-tree-row" style={{ paddingLeft: depth * 18 }}>
-        {isContainer ? (
-          <Button
-            className="json-tree-toggle"
-            type="text"
-            size="small"
-            icon={expanded ? <CaretDownOutlined /> : <CaretRightOutlined />}
-            aria-label={expanded ? '收起节点' : '展开节点'}
-            onClick={() => setExpanded((current) => !current)}
-          />
-        ) : (
-          <span className="json-tree-toggle-placeholder" />
-        )}
-
-        {parentType === 'object' ? (
-          <Input
-            className="json-tree-key"
-            size="small"
-            value={keyDraft}
-            aria-label="属性名"
-            onChange={(event) => setKeyDraft(event.target.value)}
-            onBlur={commitKey}
-            onPressEnter={(event) => event.currentTarget.blur()}
-          />
-        ) : (
-          <span className="json-tree-label">{parentType === 'array' ? `[${name}]` : name}</span>
-        )}
-
-        <Select<JsonType>
-          className="json-tree-type"
-          size="small"
-          value={type}
-          options={typeOptions}
-          aria-label="值类型"
-          onChange={(nextType) => onChange(path, getDefaultValue(nextType))}
+    <div className="json-code-pane">
+      <pre className="json-code-gutter" aria-hidden="true" ref={gutterRef}>
+        {Array.from({ length: value.split('\n').length }, (_, index) => index + 1).join('\n')}
+      </pre>
+      <div className="json-code-surface">
+        <pre className="json-code-highlight" aria-hidden="true" ref={highlightRef}>
+          {highlighted}
+        </pre>
+        <textarea
+          className="json-code-input"
+          aria-label={onChange ? 'JSON 文本编辑' : 'XML 转换结果'}
+          value={value}
+          readOnly={!onChange}
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="off"
+          wrap="off"
+          onChange={(event) => onChange?.(event.target.value)}
+          onScroll={(event) => {
+            const { scrollTop, scrollLeft } = event.currentTarget;
+            if (gutterRef.current) gutterRef.current.scrollTop = scrollTop;
+            if (highlightRef.current) {
+              highlightRef.current.scrollTop = scrollTop;
+              highlightRef.current.scrollLeft = scrollLeft;
+            }
+          }}
         />
-
-        <div className="json-tree-value">
-          {type === 'string' ? (
-            <Input
-              size="small"
-              value={value as string}
-              aria-label="字符串值"
-              onChange={(event) => onChange(path, event.target.value)}
-            />
-          ) : null}
-          {type === 'number' ? (
-            <InputNumber
-              size="small"
-              value={value as number}
-              aria-label="数字值"
-              onChange={(nextValue) => {
-                if (typeof nextValue === 'number') onChange(path, nextValue);
-              }}
-            />
-          ) : null}
-          {type === 'boolean' ? (
-            <Select<'true' | 'false'>
-              size="small"
-              value={String(value) as 'true' | 'false'}
-              aria-label="布尔值"
-              options={[
-                { label: 'true', value: 'true' },
-                { label: 'false', value: 'false' }
-              ]}
-              onChange={(nextValue) => onChange(path, nextValue === 'true')}
-            />
-          ) : null}
-          {type === 'null' ? <Tag>null</Tag> : null}
-          {isContainer ? <span className="json-tree-count">{children.length} 项</span> : null}
-        </div>
-
-        {isContainer ? (
-          <Tooltip title="添加子项">
-            <Button type="text" size="small" icon={<PlusOutlined />} onClick={addChild} />
-          </Tooltip>
-        ) : null}
-        {path.length > 0 ? (
-          <Tooltip title="删除节点">
-            <Button
-              danger
-              type="text"
-              size="small"
-              icon={<DeleteOutlined />}
-              onClick={() => onDelete(path)}
-            />
-          </Tooltip>
-        ) : null}
       </div>
-
-      {isContainer && expanded
-        ? children.map(([childName, childValue]) => (
-            <JsonTreeNode
-              key={JSON.stringify([...path, childName])}
-              name={childName}
-              value={childValue}
-              path={[...path, childName]}
-              depth={depth + 1}
-              parentType={type}
-              onChange={onChange}
-              onDelete={onDelete}
-              onRename={onRename}
-            />
-          ))
-        : null}
     </div>
   );
 };
 
 export const JsonEditorTool = () => {
   const [input, setInput] = useState(JSON.stringify(initialValue, null, 2));
-  const parsed = useMemo(() => {
-    if (!input.trim()) return { ok: false as const, error: '请输入 JSON' };
-    try {
-      return { ok: true as const, value: JSON.parse(input) as JsonValue };
-    } catch (error) {
-      return {
-        ok: false as const,
-        error: error instanceof Error ? error.message : 'JSON 格式无效'
-      };
-    }
-  }, [input]);
+  const [previewMode, setPreviewMode] = useState<'tree' | 'xml'>('tree');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [expansion, setExpansion] = useState({ expanded: true, revision: 0 });
+  const parsed = useMemo(() => parseJson(input), [input]);
+  const xml = useMemo(
+    () => (previewMode === 'xml' && parsed.ok ? jsonToXml(parsed.value) : null),
+    [parsed, previewMode]
+  );
 
   const writeValue = (value: JsonValue, compact = false): void => {
     setInput(JSON.stringify(value, null, compact ? 0 : 2));
@@ -281,43 +134,59 @@ export const JsonEditorTool = () => {
   };
 
   const deleteNode = (path: JsonPath): void => {
-    if (parsed.ok) writeValue(removeAtPath(parsed.value, path));
+    if (!parsed.ok || path.length === 0) return;
+    const copy = structuredClone(parsed.value);
+    const parent = getAtPath(copy, path.slice(0, -1));
+    const key = path[path.length - 1];
+    if (Array.isArray(parent)) parent.splice(key as number, 1);
+    else delete (parent as Record<string, JsonValue>)[key as string];
+    writeValue(copy);
   };
 
   const renameNode = (path: JsonPath, key: string): boolean => {
     if (!parsed.ok || path.length === 0) return false;
     const oldKey = String(path[path.length - 1]);
     if (key === oldKey) return true;
-
     const parentPath = path.slice(0, -1);
-    const parent = getAtPath(parsed.value, parentPath);
-    if (!isObject(parent) || Object.hasOwn(parent, key)) {
-      void message.warning('属性名不能为空或重复');
+    const parent = getAtPath(parsed.value, parentPath) as Record<string, JsonValue>;
+    if (Object.hasOwn(parent, key)) {
+      void message.warning('属性名已存在');
       return false;
     }
-
     const renamed = Object.fromEntries(
-      Object.entries(parent).map(([entryKey, entryValue]) =>
-        entryKey === oldKey ? [key, entryValue] : [entryKey, entryValue]
-      )
+      Object.entries(parent).map(([name, value]) => [name === oldKey ? key : name, value])
     );
     writeValue(replaceAtPath(parsed.value, parentPath, renamed));
     return true;
   };
 
-  const copyInput = async (): Promise<void> => {
+  const copyText = async (text: string): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(input);
-      void message.success('已复制 JSON');
+      await navigator.clipboard.writeText(text);
+      void message.success('已复制');
     } catch {
       void message.error('复制失败，请检查剪贴板权限');
     }
   };
 
-  return (
-    <section className="tool-page">
-      <ToolHeader title="JSON编辑" description="编辑、校验并以树形结构查看 JSON 数据。" />
+  const handleUnescape = (): void => {
+    const result = unescapeJson(input);
+    if (result.ok) setInput(result.value);
+    else void message.error(result.error);
+  };
 
+  const handleSort = (): void => {
+    if (!parsed.ok) return;
+    writeValue(sortJsonKeys(parsed.value, sortDirection));
+    void message.success(
+      sortDirection === 'asc' ? '键名已升序排序（A–Z）' : '键名已降序排序（Z–A）'
+    );
+    setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+  };
+
+  return (
+    <section className="tool-page json-editor">
+      <ToolHeader title="JSON编辑" description="编辑、校验并以树形结构查看 JSON 数据。" />
       <div className="structured-editor-toolbar">
         <Button
           type="primary"
@@ -327,15 +196,40 @@ export const JsonEditorTool = () => {
         >
           格式化
         </Button>
-        <Button disabled={!parsed.ok} onClick={() => parsed.ok && writeValue(parsed.value, true)}>
+        <Button
+          icon={<CompressOutlined />}
+          disabled={!parsed.ok}
+          onClick={() => parsed.ok && writeValue(parsed.value, true)}
+        >
           压缩
         </Button>
-        <Button icon={<CopyOutlined />} disabled={!input} onClick={() => void copyInput()}>
-          复制
+        <Button
+          icon={<CodeOutlined />}
+          disabled={!input}
+          onClick={() => setInput(JSON.stringify(input))}
+        >
+          转义
         </Button>
-        <Button icon={<ClearOutlined />} disabled={!input} onClick={() => setInput('')}>
-          清空
+        <Button icon={<UndoOutlined />} disabled={!input} onClick={handleUnescape}>
+          反转义
         </Button>
+        <Button
+          icon={<FileTextOutlined />}
+          disabled={!parsed.ok}
+          type={previewMode === 'xml' ? 'primary' : 'default'}
+          onClick={() => setPreviewMode(previewMode === 'xml' ? 'tree' : 'xml')}
+        >
+          XML
+        </Button>
+        <Tooltip title={`递归按键名${sortDirection === 'asc' ? '升序（A–Z）' : '降序（Z–A）'}排序`}>
+          <Button
+            icon={sortDirection === 'asc' ? <SortAscendingOutlined /> : <SortDescendingOutlined />}
+            disabled={!parsed.ok}
+            onClick={handleSort}
+          >
+            排序
+          </Button>
+        </Tooltip>
         <Tag color={parsed.ok ? 'success' : input.trim() ? 'error' : 'default'}>
           {parsed.ok ? 'JSON 有效' : input.trim() ? 'JSON 无效' : '等待输入'}
         </Tag>
@@ -344,40 +238,120 @@ export const JsonEditorTool = () => {
       <div className="structured-editor-workspace">
         <div className="structured-editor-pane">
           <div className="structured-editor-pane-heading">
-            <strong>文本编辑</strong>
-            <span>{input.length} 字符</span>
+            <span className="json-editor-filename">input.json</span>
+            <div className="json-editor-pane-actions">
+              <span>{input.length.toLocaleString()} 字符</span>
+              <Tooltip title="复制文本">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CopyOutlined />}
+                  aria-label="复制文本"
+                  disabled={!input}
+                  onClick={() => void copyText(input)}
+                />
+              </Tooltip>
+              <Tooltip title="清空">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<ClearOutlined />}
+                  aria-label="清空"
+                  disabled={!input}
+                  onClick={() => setInput('')}
+                />
+              </Tooltip>
+            </div>
           </div>
-          <Input.TextArea
-            className="structured-editor-input"
-            value={input}
-            spellCheck={false}
-            status={!parsed.ok && input.trim() ? 'error' : undefined}
-            onChange={(event) => setInput(event.target.value)}
-          />
+          <JsonCodePane value={input} onChange={setInput} />
         </div>
 
         <div className="structured-editor-pane">
           <div className="structured-editor-pane-heading">
-            <strong>树形编辑</strong>
-            <span>修改后自动同步文本</span>
+            <span className="json-editor-filename">
+              {previewMode === 'xml' ? 'output.xml' : 'preview.json'}
+            </span>
+            <div className="json-editor-pane-actions">
+              {previewMode === 'tree' ? (
+                <>
+                  <Tooltip title="全部展开">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<ArrowsAltOutlined />}
+                      aria-label="全部展开"
+                      disabled={!parsed.ok}
+                      onClick={() =>
+                        setExpansion(({ revision }) => ({ expanded: true, revision: revision + 1 }))
+                      }
+                    />
+                  </Tooltip>
+                  <Tooltip title="全部收起">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<ShrinkOutlined />}
+                      aria-label="全部收起"
+                      disabled={!parsed.ok}
+                      onClick={() =>
+                        setExpansion(({ revision }) => ({
+                          expanded: false,
+                          revision: revision + 1
+                        }))
+                      }
+                    />
+                  </Tooltip>
+                </>
+              ) : (
+                <>
+                  <Button type="text" size="small" onClick={() => setPreviewMode('tree')}>
+                    树形预览
+                  </Button>
+                  <Tooltip title="复制 XML">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<CopyOutlined />}
+                      aria-label="复制 XML"
+                      disabled={!xml?.ok}
+                      onClick={() => xml?.ok && void copyText(xml.value)}
+                    />
+                  </Tooltip>
+                </>
+              )}
+            </div>
           </div>
-          <div className="structured-editor-tree" role="tree">
-            {parsed.ok ? (
-              <JsonTreeNode
-                name="$"
-                value={parsed.value}
-                path={[]}
-                depth={0}
-                onChange={changeNode}
-                onDelete={deleteNode}
-                onRename={renameNode}
-              />
-            ) : input.trim() ? (
-              <Alert type="error" showIcon message="无法生成树形结构" description={parsed.error} />
+          {!input.trim() ? (
+            <div className="json-editor-feedback">
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="输入 JSON 后显示预览" />
+            </div>
+          ) : !parsed.ok ? (
+            <div className="json-editor-feedback">
+              <Alert type="error" showIcon message="JSON 格式无效" description={parsed.error} />
+            </div>
+          ) : previewMode === 'xml' ? (
+            xml?.ok ? (
+              <JsonCodePane value={xml.value} language="xml" />
             ) : (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="输入 JSON 后显示树形结构" />
-            )}
-          </div>
+              <div className="json-editor-feedback">
+                <Alert
+                  type="error"
+                  showIcon
+                  message="XML 转换失败"
+                  description={xml && !xml.ok ? xml.error : undefined}
+                />
+              </div>
+            )
+          ) : (
+            <JsonTreePreview
+              key={expansion.revision}
+              value={parsed.value}
+              defaultExpanded={expansion.expanded}
+              onChange={changeNode}
+              onDelete={deleteNode}
+              onRename={renameNode}
+            />
+          )}
         </div>
       </div>
     </section>

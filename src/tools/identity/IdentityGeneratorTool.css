@@ -1,0 +1,89 @@
+.identity-settings .ant-form-item {
+  margin-bottom: 18px;
+}
+
+.identity-region-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 680px;
+}
+
+.identity-region-selects .ant-select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.identity-generator .identity-date-input {
+  width: 180px;
+}
+
+.identity-generator .identity-format-select {
+  width: 210px;
+}
+
+.identity-settings .identity-actions {
+  margin-bottom: 14px;
+}
+
+.identity-data-note {
+  display: block;
+  font-size: 12px;
+}
+
+.identity-results,
+.identity-error {
+  margin-top: 16px;
+}
+
+.identity-result-editor {
+  display: flex;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+}
+
+.identity-result-editor:focus-within {
+  border-color: #4096ff;
+  box-shadow: 0 0 0 2px rgb(5 145 255 / 10%);
+}
+
+.identity-result-gutter,
+.identity-result-input {
+  height: 100%;
+  margin: 0;
+  font-family: Consolas, "Liberation Mono", monospace;
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.identity-result-gutter {
+  flex-shrink: 0;
+  min-width: 44px;
+  padding: 8px 12px 24px;
+  overflow: hidden;
+  color: #98a2b3;
+  text-align: right;
+  user-select: none;
+  background: #f8fafc;
+  border-right: 1px solid #edf1f7;
+}
+
+.identity-result-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  resize: none;
+  color: #172033;
+  background: transparent;
+  border: 0;
+  outline: none;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.identity-result-input::placeholder {
+  color: #bfbfbf;
+}
